@@ -17,26 +17,33 @@ list when the week looks dead.
 
 ## Model
 
-Fitted on the competition's 12 practice snapshots by grid-searching a small
-hand-shaped score against the official checker (total checker score 6.88 / 13
-on the practice set, including 1.0 on the sponsor example and on all three
-no-breakout practice snapshots):
+Final model (v3): a snapshot-internal z-score blend of three components,
+fitted on the competition's 12 practice snapshots (official checker total
+8.146 / 13, including 1.0 on the sponsor example and on all three
+no-breakout practice snapshots; leave-one-snapshot-out score 7.79):
 
-- `0.8 * log(last-3-day mean visits + 5)` — current level
-- `0.5 * log-growth` of the second half vs first half of the 14-day daily
-  series (capped) — momentum
-- `10.0 * favorites / visits` — staying power
-- `-0.5 * log(recent spike)` where the spike is `max(last 3 days) / median(previous days)`
-  — one-day spikes fade in the practice data, so they are demoted
-- `+0.8` launch bonus when the game's first nonzero day falls in the last
-  5 days of the window — genuine new launches would otherwise be buried
-  by the spike term
+- `3 * z(ridge breakout model)` — ridge regression (lambda 3) trained on all
+  eligible practice games against the realised breakout label
+- `1 * z(ridge log-gain model)` — ridge regression (lambda 1) against the
+  realised log visit gain over the following 30 days
+- `1 * z(hand-shaped score)` — level, growth, favorites share, spike and
+  launch terms from the earlier hand-shaped model
+
+Both ridge models use 24 features (17 base: log last-3-day mean, growth,
+favorites/visits, spike ratios, launch timing, trend slopes, trimmed and
+median levels, session length, log visits, required-rate ratio, acceleration,
+age, plus 7 interactions). Fitted weights and standardisation parameters live
+in `weights.json` (plain text data).
+
+Key data findings behind the design: one-day spikes (10–20x jumps on the
+last day) are fakes that fade, while real breakouts accelerate smoothly;
+platform drift predicts how many breakouts a week contains.
 
 Week kind is estimated from the mean log-growth of established games
 (visits ≥ 25,000): negative platform drift means an empty list (in practice
 those are exactly the no-breakout weeks); otherwise the list length is
-3 (drift < 0.08), 5 (< 0.15), or 10. Output is deterministic: same input,
-same bytes.
+3 (drift < 0.08), 2 (0.08–0.15, where the ensemble's top-2 precision is
+highest), or 10. Output is deterministic: same input, same bytes.
 
 ## Run
 
